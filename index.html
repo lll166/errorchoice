@@ -68,7 +68,7 @@
             transform: rotate(3deg);
         }
 
-        /* 微噪点纹理 - 增强酸性粗糙感 */
+
         .noise-texture {
             position: fixed;
             top: 0;
@@ -135,67 +135,66 @@
 
 <script>
     (function() {
-        // ---------- 配置 ----------
+        // ----------❤配置4099❤ ----------
         const canvas = document.getElementById('acidCanvas');
         let ctx = canvas.getContext('2d');
         
-        // 粒子系统
-        let particles = [];         // 所有粒子 (文字粒子 + 漂浮粒子)
-        let textParticleTargets = []; // 仅文字粒子的目标位置数组 (便于恢复)
+        let particles = [];         
+        let textParticleTargets = []; 
         
         // 鼠标交互参数
         let mouseX = -1000, mouseY = -1000;
-        let mouseRadius = 130;       // 干扰半径
-        let mouseForce = 1.2;        // 排斥强度
+        let mouseRadius = 130;       
+        let mouseForce = 1.2;        
         
-        // 全局阻力 & 弹簧系数 (文字回归)
+      
         const GLOBAL_DAMP = 0.94;
-        const TEXT_SPRING = 0.038;    // 文字粒子回归柔和度
+        const TEXT_SPRING = 0.038;    
         const MAX_SPEED = 4.2;
         
-        // 漂浮粒子随机运动强度
+       
         const FLOAT_RANDOM_FORCE = 0.28;
         
-        // 文字采样参数
-        let textSpacing = 3;          // 采样步长 (像素) → 控制粒子密度
-        let maxTextParticles = 1100;   // 文字粒子数量上限
-        let floatParticleCount = 280;   // 漂浮粒子数量
         
-        // 画布尺寸
+        let textSpacing = 3;         
+        let maxTextParticles = 1100;  
+        let floatParticleCount = 280;   
+        
+       
         let winWidth = window.innerWidth;
         let winHeight = window.innerHeight;
         
-        // 动画ID
+       
         let animationId = null;
         
-        // 是否需要重新生成文字粒子 (resize后)
+       
         let needsRegen = true;
         
-        // 鼠标光标跟随光晕元素
+       
         const glowEl = document.getElementById('cursorGlow');
         
-        // ---------- 辅助函数 ----------
+        
         function updateCanvasSize() {
             winWidth = window.innerWidth;
             winHeight = window.innerHeight;
             canvas.width = winWidth;
             canvas.height = winHeight;
             if (ctx) {
-                // 重置变换
+               
                 ctx.setTransform(1, 0, 0, 1, 0, 0);
             }
-            // 尺寸改变后需要重新生成文字粒子
+          
             needsRegen = true;
         }
         
-        // 生成文字粒子目标点集 (基于Canvas像素采样)
+        
         function generateTextTargetPoints() {
             if (!ctx) return [];
             const width = winWidth;
             const height = winHeight;
             if (width === 0 || height === 0) return [];
             
-            // 创建离屏canvas 绘制白色文字，用于采样
+           
             const offCanvas = document.createElement('canvas');
             offCanvas.width = width;
             offCanvas.height = height;
@@ -205,10 +204,10 @@
             
         
             const textStr = "ERROR，该世界不存在";
-            // 动态计算字体大小 (保证文字饱满且不溢出边界)
+          
             let fontSize = Math.min(height * 0.12, width * 0.08);
             fontSize = Math.max(fontSize, 32);
-            // 让文字风格带点未来感: 粗体+字间距微调
+           
             offCtx.font = `700 ${fontSize}px "Inter", "SF Pro Display", "Helvetica Neue", "Poppins", system-ui, sans-serif`;
             offCtx.textAlign = 'center';
             offCtx.textBaseline = 'middle';
@@ -217,11 +216,11 @@
           
             offCtx.save();
             offCtx.translate(width/2, height/2);
-            offCtx.rotate(0.008);   // 极其细微倾斜，增加动势但不影响识别
+            offCtx.rotate(0.008);  
             offCtx.fillText(textStr, 0, 0);
             offCtx.restore();
             
-            // 可选: 增强边缘锐利度，再绘制一次轻微描边
+         
             offCtx.save();
             offCtx.translate(width/2, height/2);
             offCtx.rotate(0.008);
@@ -230,22 +229,22 @@
             offCtx.fillText(textStr, 0, 0);
             offCtx.restore();
             
-            // 采样像素点 (步长 textSpacing)
+            
             const points = [];
             const step = textSpacing;
-            // 为了性能 & 均匀覆盖，步进遍历
+          
             for (let y = 0; y < height; y += step) {
                 for (let x = 0; x < width; x += step) {
-                    // 获取像素颜色
+                 
                     const pixel = offCtx.getImageData(x, y, 1, 1).data;
-                    // 如果R+G+B > 100 近似白色区域(文字区域)
+                  
                     if (pixel[0] > 200 && pixel[1] > 200 && pixel[2] > 200) {
                         points.push({ x: x, y: y });
                     }
                 }
             }
             
-            // 如果点集过多，随机降采样至 maxTextParticles
+          
             let finalPoints = points;
             if (points.length > maxTextParticles) {
                 const stepSampling = points.length / maxTextParticles;
@@ -260,29 +259,29 @@
             return finalPoints;
         }
         
-        // 初始化/重置粒子系统 (文字粒子+漂浮粒子)
+        
         function initParticles() {
-            // 1. 获取文字目标点集
+            
             const targetPoints = generateTextTargetPoints();
             const newParticles = [];
             
-            // 创建文字粒子: 每个粒子有目标位置，初始位置=目标位置，速度0
+           
             for (let i = 0; i < targetPoints.length; i++) {
                 const tgt = targetPoints[i];
                 newParticles.push({
                     type: 'text',
                     x: tgt.x,
                     y: tgt.y,
-                    vx: (Math.random() - 0.5) * 0.5,   // 微小初始偏移让初始有浮动感
+                    vx: (Math.random() - 0.5) * 0.5,   
                     vy: (Math.random() - 0.5) * 0.5,
                     targetX: tgt.x,
                     targetY: tgt.y,
-                    size: Math.random() * 1.6 + 1.2,     // 大小范围 1.2~2.8 更有层次
+                    size: Math.random() * 1.6 + 1.2,     
                     baseSize: null
                 });
             }
             
-            // 2. 生成漂浮粒子 (自由漂浮，无目标位置)
+         
             for (let i = 0; i < floatParticleCount; i++) {
                 newParticles.push({
                     type: 'float',
@@ -292,12 +291,12 @@
                     vy: (Math.random() - 0.5) * 0.8,
                     targetX: null,
                     targetY: null,
-                    size: Math.random() * 2.2 + 0.8,     // 漂浮粒子大小 0.8~3.0
+                    size: Math.random() * 2.2 + 0.8,     
                     baseSize: null
                 });
             }
             
-            // 随机打乱顺序让视觉混合更自然
+           
             for (let i = newParticles.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [newParticles[i], newParticles[j]] = [newParticles[j], newParticles[i]];
@@ -306,14 +305,14 @@
             particles = newParticles;
         }
         
-        // 重置全部 (resize 时调用)
+      
         function fullReset() {
             updateCanvasSize();
             initParticles();
             needsRegen = false;
         }
         
-        // ---------- 鼠标交互: 排斥力场 ----------
+       
         function applyMouseForce(particle) {
             if (mouseX < 0 || mouseY < 0) return;
             const dx = particle.x - mouseX;
@@ -324,55 +323,55 @@
                 const angle = Math.atan2(dy, dx);
                 const fx = Math.cos(angle) * force;
                 const fy = Math.sin(angle) * force;
-                // 排斥力影响速度
+              
                 particle.vx += fx * 0.65;
                 particle.vy += fy * 0.65;
-                // 额外增加微小扰动 酸性反应更剧烈
+                
                 particle.vx += (Math.random() - 0.5) * 0.18;
                 particle.vy += (Math.random() - 0.5) * 0.18;
             }
         }
         
-        // 更新所有粒子 (物理，边界，回归)
+      
         function updateParticles() {
             for (let p of particles) {
-                // 1. 鼠标干扰 (影响所有粒子)
+                
                 applyMouseForce(p);
                 
-                // 2. 文字粒子回归弹簧力 (朝向目标位置)
+              
                 if (p.type === 'text' && p.targetX !== null && p.targetY !== null) {
                     const dxToTarget = p.targetX - p.x;
                     const dyToTarget = p.targetY - p.y;
-                    // 弹簧力加到速度上
+                   
                     p.vx += dxToTarget * TEXT_SPRING;
                     p.vy += dyToTarget * TEXT_SPRING;
                 }
                 
-                // 3. 漂浮粒子的随机游走 (酸性随机漂浮感)
+                
                 if (p.type === 'float') {
                     p.vx += (Math.random() - 0.5) * FLOAT_RANDOM_FORCE;
                     p.vy += (Math.random() - 0.5) * FLOAT_RANDOM_FORCE;
-                    // 额外增加一点点朝向中心的微弱漂移？可选，但为了纯漂浮感不加约束
+                   
                 }
                 
-                // 4. 速度阻尼 & 速度限制
+              
                 p.vx *= GLOBAL_DAMP;
                 p.vy *= GLOBAL_DAMP;
                 let maxSpd = MAX_SPEED;
-                if (p.type === 'float') maxSpd = 3.2;  // 漂浮粒子速度略低更优雅
+                if (p.type === 'float') maxSpd = 3.2;
                 let spd = Math.hypot(p.vx, p.vy);
                 if (spd > maxSpd) {
                     p.vx = (p.vx / spd) * maxSpd;
                     p.vy = (p.vy / spd) * maxSpd;
                 }
                 
-                // 5. 更新位置
+              
                 p.x += p.vx;
                 p.y += p.vy;
                 
-                // 6. 边界处理 (保持所有粒子在画布内)
+              
                 if (p.type === 'text') {
-                    // 文字粒子柔性边界: 不可超出边缘，否则推到边缘并稍微反向速度 (保留完整文字)
+                   
                     if (p.x < 2) { p.x = 2; p.vx *= -0.3; }
                     if (p.x > winWidth - 2) { p.x = winWidth - 2; p.vx *= -0.3; }
                     if (p.y < 2) { p.y = 2; p.vy *= -0.3; }
@@ -388,15 +387,15 @@
             }
         }
         
-        // 绘制所有粒子 (酸性风格: 带微弱光晕、动态大小、类故障感)
+     
         function drawParticles() {
             if (!ctx) return;
-            // 纯白背景 + 极浅的网格纹理 (酸性设计暗纹)
+           
             ctx.clearRect(0, 0, winWidth, winHeight);
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, winWidth, winHeight);
             
-            // 极简的斜向辅助线（酸性设计元素）
+           
             ctx.save();
             ctx.globalAlpha = 0.12;
             ctx.beginPath();
@@ -415,13 +414,13 @@
             ctx.globalAlpha = 1.0;
             ctx.restore();
             
-            // 绘制粒子前开启阴影/光晕 (酸性发光感)
+           
             ctx.shadowBlur = 0;
             ctx.shadowColor = "rgba(0,0,0,0)";
             
-            // 为了提高质感，粒子采用径向渐变 + 微光晕
+          
             for (let p of particles) {
-                // 动态大小随速度轻微变化 (酸性动态)
+                
                 let speedFactor = Math.min(1.0, Math.hypot(p.vx, p.vy) / 2.5);
                 let sizeVar = p.size;
                 if (p.type === 'text') {
@@ -431,13 +430,12 @@
                 }
                 const radius = Math.max(1.0, sizeVar);
                 
-                // 颜色: 主体黑色/深灰色，但带一点点环境透明度，高对比且符合白色主色调
-                // 酸性设计偶尔带细微蓝紫或暗红，但我们主黑白，加入少许动态灰度
+              
                 let alphaVal = 0.7;
                 if (p.type === 'text') alphaVal = 0.85;
                 else alphaVal = 0.55;
                 
-                // 根据粒子与鼠标的距离，改变透明度 (靠近鼠标的粒子变亮/变深，增加交互反馈)
+          
                 let distToMouse = Math.hypot(p.x - mouseX, p.y - mouseY);
                 let emphasis = 1.0;
                 if (distToMouse < mouseRadius) {
@@ -446,7 +444,7 @@
                 }
                 
                 ctx.beginPath();
-                // 核心绘制: 使用径向渐变实现类似“酸性微粒”的立体感
+                
                 const gradient = ctx.createRadialGradient(p.x - radius*0.3, p.y - radius*0.3, radius*0.2, p.x, p.y, radius);
                 gradient.addColorStop(0, `rgba(20, 20, 25, ${alphaVal * 0.9})`);
                 gradient.addColorStop(0.7, `rgba(0, 0, 0, ${alphaVal * 0.85})`);
@@ -456,7 +454,7 @@
                 ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
                 ctx.fill();
                 
-                // 增加一个极小的内亮点 (酸性高光)
+               
                 ctx.shadowBlur = 2;
                 ctx.shadowColor = "rgba(0,0,0,0.2)";
                 ctx.beginPath();
@@ -466,10 +464,10 @@
                 ctx.shadowBlur = 0;
             }
             
-            // 额外在文字粒子密集区增加极淡的glitch影子效果（酸性故障感）
+           
             ctx.globalCompositeOperation = 'lighter';
             for (let p of particles) {
-                if (p.type === 'text' && Math.random() < 0.02) { // 2% 概率绘制残影增加动感
+                if (p.type === 'text' && Math.random() < 0.02) {
                     ctx.beginPath();
                     ctx.arc(p.x + (Math.random() - 0.5)*1.2, p.y + (Math.random() - 0.5)*1.2, p.size*0.7, 0, Math.PI*2);
                     ctx.fillStyle = `rgba(0, 0, 0, 0.1)`;
@@ -478,12 +476,12 @@
             }
             ctx.globalCompositeOperation = 'source-over';
             
-            // 最后增加一层非常微弱的扫描线/颗粒感 (酸性设计)
+          
             ctx.fillStyle = 'rgba(0,0,0,0.02)';
             ctx.fillRect(0, 0, winWidth, winHeight);
         }
         
-        // ---------- 动画循环 ----------
+       
         function animate() {
             if (needsRegen) {
                 fullReset();
@@ -493,7 +491,7 @@
             animationId = requestAnimationFrame(animate);
         }
         
-        // ---------- 鼠标事件 (干扰粒子) ----------
+        
         function handleMouseMove(e) {
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
@@ -505,7 +503,7 @@
             mouseX = canvasX;
             mouseY = canvasY;
             
-            // 更新跟随光晕
+           
             if (glowEl) {
                 glowEl.style.left = e.clientX + 'px';
                 glowEl.style.top = e.clientY + 'px';
@@ -548,7 +546,7 @@
             }
         }
         
-        // resize 事件防抖
+      
         let resizeTimeout;
         function handleResize() {
             clearTimeout(resizeTimeout);
@@ -558,24 +556,22 @@
             }, 150);
         }
         
-        // ---------- 启动引擎 ----------
+       
         function init() {
             updateCanvasSize();
             initParticles();
-            
-            // 事件绑定
+          
             window.addEventListener('resize', handleResize);
             canvas.addEventListener('mousemove', handleMouseMove);
             canvas.addEventListener('mouseleave', handleMouseLeave);
             canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
             canvas.addEventListener('touchstart', handleTouchMove);
             canvas.addEventListener('touchend', handleTouchEnd);
-            
-            // 开启动画
+          
             animate();
         }
         
-        // 页面启动
+      
         init();
     })();
 </script>
